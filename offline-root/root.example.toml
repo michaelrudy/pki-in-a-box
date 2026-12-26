@@ -1,0 +1,23 @@
+# Copy this file for each offline root. Leave passwords out of it.
+
+[media]
+# Optional: override the default DVD path and verify its checksum.
+# iso = "../rhel-10.3-x86_64-dvd.iso"
+# sha256 = "paste the 64-digit checksum from Red Hat here"
+
+[vm]
+name = "example-root-g1"
+# fqdn defaults to <name>.pki.internal.
+# fqdn = "example-root-g1.pki.internal"
+admin_user = "caoperator"
+memory_mb = 4096
+vcpus = 2
+disk_gb = 20
+osinfo = "rhel10.0"
+
+[ca]
+subject_dn = "CN=Example Offline Root CA G1,O=Example Corp,C=US"
+security_domain = "Example Corp"
+signing_curve = "P-384"
+# Optional: a full Dogtag caCert.profile for the self-signed root.
+# signing_profile = "profiles/example-root.profile"

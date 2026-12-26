@@ -1,0 +1,45 @@
+# Kickstart template for the offline root CA VM.
+# The host renders this into a temporary file; never commit the rendered output.
+
+text
+cdrom
+lang en_US.UTF-8
+keyboard us
+timezone UTC --utc
+network --hostname=@FQDN@
+selinux --enforcing
+firewall --enabled
+firstboot --disable
+skipx
+
+rootpw --lock
+user --name=@ADMIN_USER@ --groups=wheel --iscrypted --password=@ADMIN_HASH@
+
+ignoredisk --only-use=vda
+zerombr
+clearpart --all --initlabel
+# No --passphrase: Anaconda prompts for it on the console so it never
+# appears in a file.
+autopart --type=lvm --encrypted
+bootloader --append="console=ttyS0,115200n8"
+
+poweroff
+
+%packages
+@core
+idm-pki-ca
+idm-pki-tools
+389-ds-base
+-openssh-server
+-openssh-clients
+%end
+
+# render.py replaces the next line with a %post section that writes
+# guest/init-root-ca.sh and guest/root-ca.cfg into the installed system.
+@GUEST_FILES@
+
+%post --erroronfail
+set -euo pipefail
+# Dogtag and 389 DS need the FQDN to resolve without DNS or a NIC.
+echo "127.0.0.1   @FQDN@ @SHORTNAME@" >> /etc/hosts
+%end
