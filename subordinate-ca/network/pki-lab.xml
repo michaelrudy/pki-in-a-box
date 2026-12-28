@@ -1,0 +1,8 @@
+<!-- Isolated libvirt network for online PKI-in-a-box CAs. With no <forward>
+     element, guests reach each other and the host's bridge address, but
+     nothing beyond the host. Addresses are static; there is no DHCP. -->
+<network>
+  <name>pki-lab</name>
+  <bridge name="virbr-pki" stp="on" delay="0"/>
+  <ip address="192.168.150.1" netmask="255.255.255.0"/>
+</network>

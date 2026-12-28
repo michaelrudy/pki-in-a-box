@@ -1,0 +1,31 @@
+# Copy this file for each lab client. Leave passwords out of it.
+
+[media]
+# Optional: override the default DVD path and verify its checksum.
+# iso = "../rhel-10.3-x86_64-dvd.iso"
+# sha256 = "paste the 64-digit checksum from Red Hat here"
+
+[vm]
+name = "lab-client"
+# fqdn defaults to <name>.pki.internal; it becomes the certificate's CN and SAN.
+# fqdn = "lab-client.pki.internal"
+admin_user = "labadmin"
+memory_mb = 2048
+vcpus = 2
+disk_gb = 20
+osinfo = "rhel10.0"
+
+[network]
+# The same isolated libvirt network as the subordinate CA.
+name = "pki-lab"
+address = "192.168.150.20/24"
+
+[enroll]
+# The subordinate CA's FQDN and lab address (written to /etc/hosts).
+ca_host = "example-issuing-g1.pki.internal"
+ca_address = "192.168.150.10"
+# A profile from the subordinate's ca.profiles.
+profile = "tlsServerCert"
+# Required: the root CA certificate's SHA-256 fingerprint, as printed by
+# sign-sub-ca ("Root fingerprint"). Colons are optional.
+root_sha256 = "paste the root CA fingerprint here"

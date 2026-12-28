@@ -1,1 +1,3 @@
 *.iso
+# Transfer disk images (common/transfer-disk.sh)
+*.img
