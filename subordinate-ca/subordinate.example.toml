@@ -1,0 +1,30 @@
+# Copy this file for each subordinate CA. Leave passwords out of it.
+
+[media]
+# Optional: override the default DVD path and verify its checksum.
+# iso = "../rhel-10.3-x86_64-dvd.iso"
+# sha256 = "paste the 64-digit checksum from Red Hat here"
+
+[vm]
+name = "example-issuing-g1"
+# fqdn defaults to <name>.pki.internal.
+# fqdn = "example-issuing-g1.pki.internal"
+admin_user = "caoperator"
+memory_mb = 4096
+vcpus = 2
+disk_gb = 20
+osinfo = "rhel10.0"
+
+[network]
+# An isolated libvirt network (no <forward>), such as network/pki-lab.xml.
+name = "pki-lab"
+# Static IPv4 address and prefix inside that network's subnet.
+address = "192.168.150.10/24"
+
+[ca]
+subject_dn = "CN=Example Issuing CA G1,O=Example Corp,C=US"
+security_domain = "Example Corp Issuing"
+signing_curve = "P-384"
+# End-entity certificate profiles that install-sub-ca adds and enables. Each
+# file is named <profileId>.cfg; paths are relative to this file.
+# profiles = ["profiles/tlsServerCert.cfg"]

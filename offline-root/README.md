@@ -11,15 +11,15 @@ interface, so it needs no internet access and no subscription registration.
 
 | Path | Purpose |
 |---|---|
-| `deploy.sh` | Host side: checks the ISO, prompts for the console password, runs `virt-install`, verifies isolation |
-| `render.py` | Host side: validates TOML settings and renders Kickstart with the per-root Dogtag config |
-| `kickstart/root-ca.ks.in` | Kickstart template: minimal install, LUKS, SELinux, FIPS, Dogtag packages, no SSH |
+| `deploy.sh` | Runs [`common/deploy.sh`](../common/deploy.sh) with the `offline-root` role and no NIC |
 | `guest/init-root-ca.sh` | Installed as `/usr/local/sbin/init-root-ca`; creates the 389 DS instance and runs `pkispawn` |
+| `guest/sign-sub-ca.sh` | Installed as `/usr/local/sbin/sign-sub-ca`; signs a subordinate CSR from the transfer disk |
 | `root.example.toml` | Copyable template for each VM and root certificate |
-| `guest/root-ca.cfg` | Shared base `pkispawn` configuration, without secrets |
 
 The `guest/` directory holds files installed inside the VM; the VM's libvirt
-name is set separately by `vm.name`.
+name is set separately by `vm.name`. The renderer, Kickstart template, base
+`pkispawn` config and guest helper library are shared with the subordinate CA
+in [`common/`](../common).
 
 ## Isolation model
 
@@ -32,9 +32,9 @@ The VM is created with:
   no clipboard sharing or USB redirection.
 - No shared folders, and autostart disabled.
 
-`deploy.sh` checks the saved domain XML and fails if any `<interface>`,
-`<channel>`, `<filesystem>`, `<graphics>`, `<redirdev>`, `<hostdev>` or
-`<smartcard>` device is present. `init-root-ca` refuses to run if the guest
+`deploy.sh` checks the saved domain XML with `common/isolation.py` and fails if
+any `<interface>`, `<channel>`, `<filesystem>`, `<graphics>`, `<redirdev>`,
+`<hostdev>` or `<smartcard>` device is present. `init-root-ca` refuses to run if the guest
 sees any network interface other than `lo`.
 
 The disk is LUKS-encrypted. Remember that a KVM host administrator can still
@@ -136,16 +136,44 @@ The script then:
 1. Creates the 389 DS instance `pki`, listening on `127.0.0.1` only.
 2. Runs `pkispawn`, which generates the configured root signing key and
    self-signed certificate (20 years with the packaged profile).
-3. Exports the public certificate to `/var/lib/offline-root/export/root-ca.crt`
+3. Exports the public certificate to `/var/lib/pki-in-a-box/export/root-ca.crt`
    and prints its SHA-256 fingerprint. Record the fingerprint in your key
    ceremony log.
 
 The secrets exist only in a temporary `pkispawn` file under `/dev/shm`, which
 is RAM-backed and removed on exit. `pkispawn` masks them in its logs.
 
+## Sign a subordinate CA
+
+The root signs subordinate CSRs that arrive on a transfer disk, a 1 MiB raw
+image that the host plugs into one VM at a time. It holds a plain tar archive
+and no filesystem, so the root never mounts it, and the root keeps no NIC.
+The full round trip is in the
+[subordinate README](../subordinate-ca/README.md#4-sign-through-the-transfer-disk).
+On the root, with the disk attached, run:
+
+```bash
+sudo /usr/local/sbin/sign-sub-ca
+```
+
+The script:
+
+1. Reads only `sub-ca.csr` from the disk and checks its signature.
+2. Shows the CSR and its SHA-256 checksum. Compare the checksum with the one
+   `init-sub-ca` printed on the subordinate's console before confirming.
+3. Asks for the `caadmin` password, loads the admin certificate into a
+   temporary NSS database under `/dev/shm`, and issues the certificate with
+   Dogtag's `caCACert` profile (CA:TRUE, certificate and CRL signing, no path
+   length limit).
+4. Checks the result chains to the root and matches the CSR's key, then
+   replaces the disk's contents with `sub-ca.crt` and `root-ca.crt`.
+5. Prints the serial number and fingerprints for your key ceremony log.
+
+Dogtag records every issued certificate in its own database.
+
 ## Test the renderer
 
-From the repository root, run `python3 -B -m unittest discover -s offline-root`.
+From the repository root, run `python3 -B -m unittest discover -s tests`.
 These tests do not need libvirt or the RHEL DVD.
 
 ## Known limitations and next steps
@@ -156,10 +184,11 @@ These tests do not need libvirt or the RHEL DVD.
   account, and the disk is encrypted.
 - Dogtag's Tomcat listens on all addresses (ports 8080 and 8443). Only
   loopback exists in the VM, and firewalld is enabled.
+- The packaged `caCACert` profile sets no path length limit. To stop
+  subordinates from creating further CAs, set `pathLen` 0 in the root
+  instance's `caCACert` profile before signing.
 - Not yet scripted:
-  - Transfer-disk workflow for importing subordinate CSRs and exporting
-    certificates and CRLs.
-  - Signing subordinate CAs.
-  - CRL publication schedule.
+  - CRL publication schedule, and exporting the root's CRL on the transfer
+    disk.
   - Encrypted backup of the NSS database and CA data, and a restore test.
   - Offline patching from a newer DVD.

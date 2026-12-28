@@ -1,14 +1,15 @@
-# Kickstart template for the offline root CA VM.
-# The host renders this into a temporary file; never commit the rendered output.
+# Kickstart template shared by the PKI-in-a-box VM roles.
+# render.py fills the role's settings and deploy.sh fills @ADMIN_HASH@ in a
+# temporary copy; never commit the rendered output.
 
 text
 cdrom
 lang en_US.UTF-8
 keyboard us
 timezone UTC --utc
-network --hostname=@FQDN@
+@NETWORK@
 selinux --enforcing
-firewall --enabled
+@FIREWALL@
 firstboot --disable
 skipx
 
@@ -26,20 +27,17 @@ bootloader --append="console=ttyS0,115200n8"
 poweroff
 
 %packages
-@core
-idm-pki-ca
-idm-pki-tools
-389-ds-base
+@PACKAGES@
 -openssh-server
 -openssh-clients
 %end
 
-# render.py replaces the next line with a %post section that writes
-# guest/init-root-ca.sh and guest/root-ca.cfg into the installed system.
+# render.py replaces the next line with a %post section that writes the
+# shared guest library, the role's commands and its config files.
 @GUEST_FILES@
 
 %post --erroronfail
 set -euo pipefail
-# Dogtag and 389 DS need the FQDN to resolve without DNS or a NIC.
-echo "127.0.0.1   @FQDN@ @SHORTNAME@" >> /etc/hosts
+# The lab has no DNS; Dogtag and 389 DS need the FQDN to resolve.
+echo "@HOST_ADDRESS@   @FQDN@ @SHORTNAME@" >> /etc/hosts
 %end
